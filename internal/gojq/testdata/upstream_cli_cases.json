@@ -366,6 +366,18 @@
   "null_input": false
  },
  {
+  "name": "array slicing by negative floating-point number",
+  "query": ".[-1.5:], .[-0.5:], .[-2.5:-1.5], (.[-1.5:] = [\"x\"]), del(.[-1.5:]), .[1:-0.5], (.[:-0.5] = [\"x\"]), del(.[:-0.5]), .[:-1.0], .[:0.0]",
+  "input": "[0, 1, 2]",
+  "null_input": false
+ },
+ {
+  "name": "array slicing by floating-point number from input",
+  "query": ".[0] as $a | .[1][] as $i | [$a[:$i], $a[$i:]]",
+  "input": "[[0, 1, 2], [1.5, -0.5, -1.5]]",
+  "null_input": false
+ },
+ {
   "name": "array indexing and slicing by large number",
   "query": ".[1e300,-1e300], .[-1e300,1e300:], .[:-1e300,1e300], .[-1e300:1e300], .[1e300:-1e300]",
   "input": "[0, 1, 2]",
@@ -381,6 +393,18 @@
   "name": "array indexing and slicing by infinite",
   "query": ".[infinite,-infinite], .[-infinite,infinite:], .[:-infinite,infinite], .[-infinite:infinite], .[infinite:-infinite]",
   "input": "[0, 1, 2]",
+  "null_input": false
+ },
+ {
+  "name": "array slicing by nan",
+  "query": ".[nan:], .[:nan], .[1:nan], .[nan:nan], (.[1:nan] = [\"x\"]), del(.[1:nan])",
+  "input": "[0, 1, 2]",
+  "null_input": false
+ },
+ {
+  "name": "string slicing by nan",
+  "query": ".[nan:], .[:nan], .[1:nan], .[nan:nan]",
+  "input": "\"abc\"",
   "null_input": false
  },
  {
@@ -450,6 +474,24 @@
   "null_input": false
  },
  {
+  "name": "indexing number literal error",
+  "query": "-1[0]",
+  "input": "null",
+  "null_input": false
+ },
+ {
+  "name": "slicing number literal error",
+  "query": "1 - -1[1:]",
+  "input": "null",
+  "null_input": false
+ },
+ {
+  "name": "indexing by indexed number literal error",
+  "query": ".[1[0]]",
+  "input": "[0, 1]",
+  "null_input": false
+ },
+ {
   "name": "array slicing start error",
   "query": ".[[]:0]",
   "input": "[]",
@@ -470,6 +512,12 @@
  {
   "name": "string slicing",
   "query": ".[3:], .[:3], .[2:4], .[-4:-2], .[1.5:3.5]",
+  "input": "\"１２３４５\"",
+  "null_input": false
+ },
+ {
+  "name": "string slicing by negative floating-point number",
+  "query": ".[-1.5:], .[-0.5:], .[-2.5:-1.5], .[1:-0.5]",
   "input": "\"１２３４５\"",
   "null_input": false
  },
@@ -819,6 +867,18 @@
   "name": "abs function with minimum integer",
   "query": "(-9223372036854775807 - 1) | abs",
   "input": "null",
+  "null_input": false
+ },
+ {
+  "name": "abs function against non-numbers",
+  "query": "abs",
+  "input": "\"\"\n\"-42\"\n[]\n[1,-2]\n{}\n{\"a\":-1}\n",
+  "null_input": false
+ },
+ {
+  "name": "abs function error",
+  "query": "abs",
+  "input": "null true",
   "null_input": false
  },
  {
@@ -1356,6 +1416,18 @@
   "null_input": false
  },
  {
+  "name": "split/1 function against empty string",
+  "query": ".[] as $t | .[] as $s | $s | split($t)",
+  "input": "[\"abc\", \"a\", \"b\", \"\"]",
+  "null_input": false
+ },
+ {
+  "name": "split/1 function error",
+  "query": "try split(\",\") catch ., try split(1) catch .",
+  "input": "1 \"a\"",
+  "null_input": false
+ },
+ {
   "name": "join function",
   "query": "join(\",\")",
   "input": "[null, false, true, 0, 1, \"\", \"a\", \"b\", \"abc\"]",
@@ -1836,6 +1908,12 @@
   "null_input": false
  },
  {
+  "name": "optional operator with alternative operator",
+  "query": ".a ?// 1",
+  "input": "null",
+  "null_input": false
+ },
+ {
   "name": "condition",
   "query": "if . then . else [.] end",
   "input": "null false true 0",
@@ -1980,6 +2058,24 @@
   "null_input": false
  },
  {
+  "name": "reduce with destructuring alternative operator",
+  "query": "reduce .[] as [$i,$j] ?// {$i,$j} (0; . + $i * $j)",
+  "input": "[[1,2], {\"i\":3,\"j\":4}, [5,6]]",
+  "null_input": false
+ },
+ {
+  "name": "reduce with destructuring alternative operator resetting variables",
+  "query": "reduce .[] as [$a] ?// {$b} ?// $c ([]; . + [[$a, $b, $c]])",
+  "input": "[{\"b\":1}, [2], 3, [4]]",
+  "null_input": false
+ },
+ {
+  "name": "reduce with destructuring alternative operator and error backtrack",
+  "query": "reduce .[] as [$a] ?// $a ([]; . + [if $a == 2 then error else $a end])",
+  "input": "[[1], [2], [3]]",
+  "null_input": false
+ },
+ {
   "name": "reduce null",
   "query": "reduce . as $n (.; .)",
   "input": "null",
@@ -2007,6 +2103,12 @@
   "name": "reduce with select in update",
   "query": "reduce range(5) as $x (0; . + $x | select($x != 2))",
   "input": "null",
+  "null_input": false
+ },
+ {
+  "name": "reduce with assignment of multiple paths in update",
+  "query": "reduce (1,2) as $i (.; (.[0], .[.[0]]) = $i), reduce (1,2) as $i (.; (.[0], .[.[0]]) |= $i)",
+  "input": "[0,0,0]",
   "null_input": false
  },
  {
@@ -2043,6 +2145,24 @@
   "name": "foreach objects",
   "query": "foreach .[] as {a:$a} (0; . + $a; -.)",
   "input": "[{\"a\":1}, {\"b\":2}, {\"a\":3, \"b\":4}]",
+  "null_input": false
+ },
+ {
+  "name": "foreach with destructuring alternative operator",
+  "query": "foreach .[] as [$i,$j] ?// {$i,$j} (0; . + $i * $j)",
+  "input": "[[1,2], {\"i\":3,\"j\":4}, [5,6]]",
+  "null_input": false
+ },
+ {
+  "name": "foreach with destructuring alternative operator resetting variables",
+  "query": "foreach .[] as [$a] ?// {$b} ?// $c (null; [$a, $b, $c])",
+  "input": "[{\"b\":1}, [2], 3, [4]]",
+  "null_input": false
+ },
+ {
+  "name": "foreach with destructuring alternative operator and error backtrack in extract",
+  "query": "foreach .[] as {$a} ?// [$a] ?// $a (null; $a; if 1 < . and . < 4 then error else . end)",
+  "input": "[[1], [2], {\"a\":3}, 4]",
   "null_input": false
  },
  {
@@ -2556,6 +2676,12 @@
   "null_input": false
  },
  {
+  "name": "math functions against large number literals",
+  "query": "[floor, ceil, sqrt, exp10]",
+  "input": "1e1000\n-1e1000\n",
+  "null_input": false
+ },
+ {
   "name": "round, nearbyint, rint functions",
   "query": "map(round), map(nearbyint), map(rint)",
   "input": "[-2.5, -1.7, -1.5, -1.2, -0.7, -0.5, -0.3, 0.0, 0.3, 0.5, 0.7, 1.2, 1.5, 1.7, 2.5]",
@@ -2652,6 +2778,30 @@
   "null_input": false
  },
  {
+  "name": "jn/2 function with large orders",
+  "query": "[jn(1e19,-1e19; 1)], [jn(1e9,100000001,-100000001; 1,-1)]",
+  "input": "null",
+  "null_input": false
+ },
+ {
+  "name": "jn/2 function around the underflow threshold",
+  "query": "[jn(155,156,157,-156,-157; 1,-1)], [jn(253,254; 10)], [jn(156; 0.99,-0.99), jn(157; 1.03,-1.03), jn(101; 0.048), jn(142; 0.563)]",
+  "input": "null",
+  "null_input": false
+ },
+ {
+  "name": "yn/2 function with large orders",
+  "query": "[yn(1e19,-1e19; 1), yn(2147483647; 1e9), yn(-2147483647,-2147483646; 1)]",
+  "input": "null",
+  "null_input": false
+ },
+ {
+  "name": "yn/2 function around the overflow threshold",
+  "query": "[yn(151,152,-151,-152,-153; 1), yn(246,247; 10), yn(119; 0.22), yn(134; 0.484)] | map(if isinfinite then . elif . < 0 then \"-finite\" else \"+finite\" end)",
+  "input": "null",
+  "null_input": false
+ },
+ {
   "name": "fma/3 function",
   "query": "[fma(1.5,2.5; 3.5,4.5; 5.25,6.75)]",
   "input": "null",
@@ -2678,6 +2828,12 @@
  {
   "name": "nan and isnan functions",
   "query": "nan, infinite-infinite, infinite/infinite, 0, null | [., .+1, isnan]",
+  "input": "null",
+  "null_input": false
+ },
+ {
+  "name": "isnan function on non-numbers",
+  "query": "[null, true, false, \"\", [], {} | isnan]",
   "input": "null",
   "null_input": false
  },
@@ -2832,6 +2988,18 @@
   "null_input": false
  },
  {
+  "name": "delpaths function with descendant paths before ancestor paths",
+  "query": "delpaths([[\"a\",\"b\"],[\"a\"]]), delpaths([[\"a\",\"b\",\"c\"],[\"a\",\"b\"],[\"a\",\"d\"]]), delpaths([[\"c\",0,\"x\"],[\"c\",0.0]]), delpaths([[\"c\",{\"start\":0,\"end\":1},0,\"x\"],[\"c\",{\"start\":0,\"end\":1}]]), delpaths([[\"a\",\"b\"],[\"c\"],[]]), .",
+  "input": "{\"a\":{\"b\":1},\"c\":[2]}",
+  "null_input": false
+ },
+ {
+  "name": "delpaths function with negative indices, fractional indices, and slices",
+  "query": "delpaths([[-1,0],[0,0],[0,2]]), delpaths([[0,-3],[0.5,0],[-1,{\"start\":1,\"end\":null},1]])",
+  "input": "[[1,2,3]]",
+  "null_input": false
+ },
+ {
   "name": "delpaths function against null",
   "query": "delpaths([[\"a\"]]), delpaths([[\"a\",\"b\"]]), delpaths([[0]]), delpaths([[-1]]), delpaths([[{start:1,end:2}]])",
   "input": "null",
@@ -2856,6 +3024,18 @@
   "null_input": false
  },
  {
+  "name": "delpaths function error with descendant paths before sibling paths",
+  "query": "delpaths([[\"a\",\"b\"],[\"c\"]])",
+  "input": "{\"a\":1,\"c\":2}",
+  "null_input": false
+ },
+ {
+  "name": "delpaths function error with descendant paths before ancestor paths of negative index",
+  "query": "delpaths([[0],[-1,\"x\"]])",
+  "input": "[1]",
+  "null_input": false
+ },
+ {
   "name": "getpath function",
   "query": "getpath([\"a\",1,\"b\",2])",
   "input": "{\"a\":[{},{\"b\":[1,2,3]}]}",
@@ -2865,6 +3045,36 @@
   "name": "getpath function empty path",
   "query": "getpath([])",
   "input": "{\"a\":[{},{\"b\":[1,2,3]}]}",
+  "null_input": false
+ },
+ {
+  "name": "getpath function against string",
+  "query": "[getpath([{\"start\":1,\"end\":3}]), getpath([{\"start\":-2,\"end\":null}]), getpath([1]), getpath([])]",
+  "input": "\"abcde\"",
+  "null_input": false
+ },
+ {
+  "name": "getpath function against string in a container",
+  "query": "getpath([\"a\",{\"start\":0,\"end\":2}]), getpath([\"a\",1])",
+  "input": "{\"a\":\"abc\"}",
+  "null_input": false
+ },
+ {
+  "name": "getpath function against string round trip with path function",
+  "query": "[getpath(path(.[1:3])), getpath(path(.[1]))]",
+  "input": "\"abcde\"",
+  "null_input": false
+ },
+ {
+  "name": "getpath function against string round trip in a container",
+  "query": ". as $d | [path(.a[0:2]), path(.b[1])] | map(. as $p | $d | getpath($p))",
+  "input": "{\"a\":\"abc\",\"b\":\"xyz\"}",
+  "null_input": false
+ },
+ {
+  "name": "getpath function against string with object key",
+  "query": "getpath([\"k\"])",
+  "input": "\"abc\"",
   "null_input": false
  },
  {
@@ -3174,6 +3384,18 @@
   "null_input": false
  },
  {
+  "name": "update-assignment operator against object with overlapping paths",
+  "query": "(.a.b,.a,.a.p.z) |= {p: ., q: .}",
+  "input": "{\"a\":{\"b\":1}}",
+  "null_input": false
+ },
+ {
+  "name": "update-assignment operator against nested object with overlapping paths",
+  "query": "(.a.b.c,.a,.a.p.b.z) |= {p: ., q: .}",
+  "input": "{\"a\":{\"b\":{\"c\":1}}}",
+  "null_input": false
+ },
+ {
   "name": "update-assignment operator with optional operator",
   "query": ".foo |= .?",
   "input": "{\"foo\": 42}",
@@ -3410,19 +3632,55 @@
  {
   "name": "gmtime, localtime functions",
   "query": "gmtime, localtime | map(. * 1000000 | floor / 1000000)",
-  "input": "1500000000 1567890123.456 1600000000.111",
+  "input": "1500000000 1567890123.456 1600000000.111 -1 -0.5 0.5",
   "null_input": false
  },
  {
   "name": "mktime, strftime, strflocaltime, todate functions",
   "query": "(.,mktime | .,strftime(\"%Y-%m-%dT%H:%M:%SZ\"),strflocaltime(\"%Y-%m-%dT%H:%M:%S%z\")), todate",
-  "input": "[2017,6,14,2,40,0,5,194]\n[2019,8,7,21,2,3.456,6,249]\n[2020,8,13,12,26,40.111,0,256]\n[2024,7,20]\n[2025]\n",
+  "input": "[2017,6,14,2,40,0,5,194]\n[2019,8,7,21,2,3.456,6,249]\n[2020,8,13,12,26,40.111,0,256]\n[2024,7,20]\n[2025]\n[1969,11,31,23,59,59.5,3,364]\n",
   "null_input": false
  },
  {
+  "name": "date functions with fractional seconds",
+  "query": "mktime, strftime(\"%Y-%m-%dT%H:%M:%S.%fZ\"), strflocaltime(\"%Y-%m-%dT%H:%M:%S.%f%z\")",
+  "input": "[1970,0,1,0,0,-0.5]\n[1970,0,1,0,0,-1.25]\n[1970,0,1,0,0,-60.25]\n[1970,0,1,0,0,-1]\n[1970,0,1,0,0,0]\n[1970,0,1,0,0,0.5]\n[1970,0,1,0,0,60.25]\n",
+  "null_input": false
+ },
+ {
+  "name": "mktime after subtracting fractional seconds",
+  "query": "gmtime | .[5] -= 0.5 | mktime",
+  "input": "0 60 86400 -60",
+  "null_input": false
+ },
+ {
+  "name": "date functions with non-finite or out of range epoch timestamps",
+  "query": "[infinite, -infinite, nan, 1e19, -1e19, 9223372036854775807, -9223372036854775808] | .[] | try gmtime catch .",
+  "input": "",
+  "null_input": true
+ },
+ {
+  "name": "date functions with out of range numbers in the array",
+  "query": "[[infinite,0,1], [nan,0,1], [1e19,0,1], [0,1e19,1], [2001,0,1,0,0,infinite], [2001,0,1,0,0,nan], [2001,0,1,0,0,1e19], [9223372036854775807,0,1], [\"x\",0,1]] | .[] | try mktime catch .",
+  "input": "",
+  "null_input": true
+ },
+ {
+  "name": "strftime function with out of range datetime",
+  "query": "try (infinite | todate) catch ., try ([1e19,0,1] | strftime(\"%Y\")) catch .",
+  "input": "",
+  "null_input": true
+ },
+ {
   "name": "strptime, fromdate functions",
-  "query": "strptime(\"%Y-%m-%dT%H:%M:%S%z\"), fromdate",
-  "input": "\"2017-07-14T02:40:00Z\"\n\"2019-09-08T06:02:03+0900\"\n\"2020-09-13T07:26:40-05:00\"\n",
+  "query": "strptime(\"%Y-%m-%dT%H:%M:%S%z\")? // strptime(\"%Y-%m-%dT%H:%M:%S.%f%z\"), fromdate?",
+  "input": "\"2017-07-14T02:40:00Z\"\n\"2019-09-08T06:02:03+0900\"\n\"2020-09-13T07:26:40-05:00\"\n\"1969-12-31T23:59:59.5+0000\"\n\"2345-01-02T03:04:05.678901+0000\"\n",
+  "null_input": false
+ },
+ {
+  "name": "strptime with the zero time instant",
+  "query": "strptime(\"%Y-%m-%dT%H:%M:%S%z\")",
+  "input": "\"0001-01-01T00:00:00Z\"\n\"0001-01-01T01:00:00+0100\"\n\"0001-01-01T00:00:01Z\"\n",
   "null_input": false
  },
  {
@@ -3642,6 +3900,12 @@
   "null_input": false
  },
  {
+  "name": "match, test, and capture functions with an array argument",
+  "query": "[match([\"bcd\"])], [match([\"bcd\", \"gi\"])], [test([\"bcD\"]), test([\"bcD\", \"i\"]), test([\"bcD\", null])], capture([\"b(?<foo>c)\"]), [capture([\"(?<foo>b)c\", \"gi\"])]",
+  "input": "\"abcdeABCDE\"",
+  "null_input": false
+ },
+ {
   "name": "scan function",
   "query": "scan(\"abc\"), scan(\"abc\"; \"i\"), scan(\"(b(c*)(d*))\"), scan(\"(b(c*)(d*))\"; \"i\")",
   "input": "\"abcdeABCCDDEabcce\"",
@@ -3669,6 +3933,30 @@
   "name": "gsub function",
   "query": "gsub(\"a\"; \"b\"), gsub(\"a.c\"; \"b\"), gsub(\"a\"; \"b\",\"c\"), gsub(\"a(?<a>..)\"; \"\\(.a+.a)\"; \"i\"), gsub(\"(?<foo>★)\"; \"\\(.foo)☆\\(.foo)\"), gsub(\"^\"; \"a\"), gsub(\"a\"; empty)",
   "input": "\"abcABC☆★☆ABCabc\"",
+  "null_input": false
+ },
+ {
+  "name": "match function with empty matches",
+  "query": "[match(\"a*\"; \"g\").offset], [scan(\"[a-z]*\")], gsub(\"[0-9]*\"; \"#\"), split(\"-*\"; \"\"), [splits(\"\\\\s*\")]",
+  "input": "\"a1b-c d\"",
+  "null_input": false
+ },
+ {
+  "name": "match function with empty matches and assertions",
+  "query": "gsub(\"(?m)^a*\"; \"#\"), gsub(\"\\\\ba*\"; \"#\"), gsub(\"(^|-)a*\"; \"#\"), gsub(\"[a-z]*\\\\b\"; \"#\")",
+  "input": "\"a-a b\"",
+  "null_input": false
+ },
+ {
+  "name": "match function with empty matches and captures",
+  "query": "[scan(\"(x)?a*\")], [match(\"(a|)\"; \"g\") | [.offset, .captures[0].offset]], [scan(\"[^a]*\"; \"i\")]",
+  "input": "\"1a-A\"",
+  "null_input": false
+ },
+ {
+  "name": "match function with empty matches against multibyte characters",
+  "query": "[scan(\"[☆★]*\")], [match(\"[☆★]*\"; \"g\").offset], gsub(\"[☆★]*\"; \"#\")",
+  "input": "\"☆★1☆★\"",
   "null_input": false
  },
  {
@@ -3861,6 +4149,42 @@
   "name": "destructuring alternative operator with error backtrack",
   "query": ". as {$a} ?// [$a] ?// $a | if 1 < $a and $a < 4 then $a|error else $a end",
   "input": "[1] [2] {\"a\":3} 4",
+  "null_input": false
+ },
+ {
+  "name": "destructuring alternative operator with break",
+  "query": "label $out | . as {$a} ?// [$a] ?// $a | {$a}, break $out",
+  "input": "[1] [2] {\"a\":3} 4",
+  "null_input": false
+ },
+ {
+  "name": "destructuring alternative operator with break in try",
+  "query": "first((. as {$a} ?// [$a] ?// $a | {$a})?)",
+  "input": "[1] [2] {\"a\":3} 4",
+  "null_input": false
+ },
+ {
+  "name": "destructuring alternative operator with halt",
+  "query": "label $out | . as {$a} ?// [$a] ?// $a | {$a}, halt",
+  "input": "[1] [2] {\"a\":3} 4",
+  "null_input": false
+ },
+ {
+  "name": "destructuring alternative operator with halt_error",
+  "query": ". as {$a} ?// [$a] ?// $a | {$a}, halt_error",
+  "input": "[1]",
+  "null_input": false
+ },
+ {
+  "name": "destructuring alternative operator with halt_error in try",
+  "query": "try (. as {$a} ?// [$a] ?// $a | {$a}, halt_error)",
+  "input": "[1]",
+  "null_input": false
+ },
+ {
+  "name": "destructuring alternative operator resets variables of later alternatives",
+  "query": ".[] as [$a] ?// {$b} ?// $c | [$a, $b, $c]",
+  "input": "[{\"b\":1}, [2], 3, [4]]",
   "null_input": false
  },
  {

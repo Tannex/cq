@@ -1,6 +1,6 @@
 # gojq, forked for cq
 
-This directory is a fork of [gojq](https://github.com/itchyny/gojq) v0.12.19
+This directory is a fork of [gojq](https://github.com/itchyny/gojq) v0.12.20
 (MIT, see `LICENSE`). It exists so the jq console can query a data set
 without first turning every record into Go maps: the interpreter accepts
 values that are decoded on demand from data the caller keeps in its own form.
