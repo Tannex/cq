@@ -225,6 +225,42 @@ func TestQueryRun_InvalidPathError(t *testing.T) {
 	}
 }
 
+func TestQueryRun_InvalidPathIterError(t *testing.T) {
+	for _, tc := range []struct {
+		query    string
+		expected string
+	}{
+		{"path([][])", "invalid path on iterating against: array ([])"},
+		{"path([1][])", "invalid path on iterating against: array ([1])"},
+		{"path({}[])", "invalid path on iterating against: object ({})"},
+		{`path({"a":1}[])`, `invalid path on iterating against: object ({"a":1})`},
+	} {
+		query, err := gojq.Parse(tc.query)
+		if err != nil {
+			t.Fatal(err)
+		}
+		iter := query.Run(0)
+		n := 0
+		for {
+			v, ok := iter.Next()
+			if !ok {
+				break
+			}
+			if err, ok := v.(error); ok {
+				if err.Error() != tc.expected {
+					t.Errorf("expected: %v, got: %v", tc.expected, err)
+				}
+			} else {
+				t.Errorf("should emit an error but got: %v", v)
+			}
+			n++
+		}
+		if expected := 1; n != expected {
+			t.Errorf("expected: %v, got: %v", expected, n)
+		}
+	}
+}
+
 func TestQueryRun_IteratorError(t *testing.T) {
 	query, err := gojq.Parse(".[]")
 	if err != nil {
@@ -291,6 +327,38 @@ func TestQueryRun_Input(t *testing.T) {
 	}
 }
 
+func TestQueryRun_AddNilMap(t *testing.T) {
+	for _, src := range []string{"add", "add(.[])"} {
+		t.Run(src, func(t *testing.T) {
+			query, err := gojq.Parse(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := []any{map[string]any(nil), map[string]any{"x": 1}}
+			v, ok := query.Run(input).Next()
+			if expected := map[string]any{"x": 1}; !ok || !reflect.DeepEqual(v, expected) {
+				t.Errorf("expected: %#v, got: %#v", expected, v)
+			}
+		})
+	}
+}
+
+func TestQueryRun_AddNilSlice(t *testing.T) {
+	for _, src := range []string{"add", "add(.[])"} {
+		t.Run(src, func(t *testing.T) {
+			query, err := gojq.Parse(src)
+			if err != nil {
+				t.Fatal(err)
+			}
+			input := []any{[]any(nil)}
+			v, ok := query.Run(input).Next()
+			if expected := []any{}; !ok || !reflect.DeepEqual(v, expected) {
+				t.Errorf("expected: %#v, got: %#v", expected, v)
+			}
+		})
+	}
+}
+
 func TestQueryRun_NonNilSlice(t *testing.T) {
 	for _, f := range []string{"keys", "map(.)", "to_entries", "arrays",
 		"reverse", "flatten", "sort", "sort_by(.)", "group_by(.)", "unique",
@@ -352,16 +420,31 @@ func TestQueryString(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	q, err := gojq.Parse(string(cnt))
-	if err != nil {
-		t.Fatal(err)
-	}
-	r, err := gojq.Parse(q.String())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !reflect.DeepEqual(q, r) {
-		t.Errorf("\n%v\n%v", q, r)
+	for _, src := range []string{
+		string(cnt),
+		`module { a: null, "b": [true, false, 1.5, "c"], c: {} };
+import "a" as a { search: "./" };
+import "b" as $b;
+include "c" { d: [] };
+.`,
+		`. as [$a, {$b, c: $c, "d": $d, (.e): $e, $f: [$g]}] ?// $h | $a`,
+		`. as {"a\(.b)c": $d} | $d`,
+		`"a\(.b)c\("d\(.e)f")g", @base64 "a\(.b)c", @json`,
+		`.a."b".["c"]."d\(.e)f", . .a, 0 .a, ..[]`,
+		`{a: 1, "b": 2, "c\(.d)e": 3, (.f): 4, $g, h}`,
+	} {
+		q, err := gojq.Parse(src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		r, err := gojq.Parse(q.String())
+		if err != nil {
+			t.Errorf("failed to parse the query string: %v\n%v", err, q)
+			continue
+		}
+		if !reflect.DeepEqual(q, r) {
+			t.Errorf("query string round trip mismatch:\noriginal:\n%v\nreparsed:\n%v", q, r)
+		}
 	}
 }
 
